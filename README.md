@@ -232,6 +232,10 @@ El workflow de build se ejecuta al hacer push a `main`, construye para Windows, 
 ```sh
 python -m pip install pytest ruff
 python -m pytest tests/ -m "not network" -q
+
+# Solo un módulo concreto (p. ej. el downloader)
+python -m pytest tests/test_downloader.py -m "not network" -q
+
 python -m ruff check .
 python -m ruff format --check .
 ```
