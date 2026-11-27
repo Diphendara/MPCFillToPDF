@@ -276,3 +276,9 @@ tests/                   # Pruebas unitarias, de integración y de GUI
 build_exe.py             # Empaquetado con PyInstaller
 .github/workflows/       # Pruebas y builds multiplataforma
 ```
+
+## Aviso legal
+
+MPCFillToPDF es una herramienta no oficial. No esta afiliada a, respaldada por ni patrocinada por Wizards of the Coast ni por ningun editor de los juegos compatibles (Magic: The Gathering, One Piece Card Game, Lorcana, Yu-Gi-Oh!, Riftbound, etc.). Todas las marcas, nombres y obras artisticas pertenecen a sus respectivos propietarios.
+
+La herramienta no imprime, fabrica ni distribuye ningun producto: compone documentos PDF con imagenes que el propio usuario descarga, y es el usuario quien, si decide imprimirlas, lo hace con sus propios medios y bajo su responsabilidad. Esta pensada exclusivamente para **uso personal y no comercial** (por ejemplo, probar mazos antes de comprar las cartas reales). No se permite utilizarla para fabricar o distribuir reediciones de cartas.
