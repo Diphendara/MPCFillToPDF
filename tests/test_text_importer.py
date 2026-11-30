@@ -5,6 +5,7 @@ import pytest
 from src.text_importer import (
     TextImportError,
     build_riftbound_deck_from_text,
+    parse_mtg_text,
     parse_riftbound_text,
 )
 
@@ -203,3 +204,66 @@ class TestBuildRiftboundDeckFromText:
         deck = build_riftbound_deck_from_text(text)
 
         assert deck.total_slots == 6  # 3 + 1 + 2
+
+
+class TestParseMtgTextSideboard:
+    """Sideboard detection in pasted MTG lists (bug: checkbox never appeared)."""
+
+    def test_real_deck_with_sideboard_section(self):
+        """Cards after SIDEBOARD: are side; the rest main (Cristian's repro)."""
+        text = """Deck
+4 Lightning Bolt (STA) 42 *F*
+2 Counterspell (MH2) 267
+1 Abrade (MID) 399 ★
+1 Dark Leo & Shredder (TMT) 142
+
+SIDEBOARD:
+1 Mana Confluence (CMM) 762
+2 Force of Negation (UMA) 61 *F*
+1 Chalice of the Void (A25) 222
+3 Flusterstorm (UMA) 58
+1 Mindbreak Trap (ZNR) 78 ★
+"""
+        deck = parse_mtg_text(text)
+
+        zones = [(c.name, c.zone) for c in deck.cards]
+        assert ("Lightning Bolt", "main") in zones
+        assert ("Abrade", "main") in zones
+        assert ("Mana Confluence", "side") in zones
+        assert ("Flusterstorm", "side") in zones
+        assert all(zone == "main" for _name, zone in zones[:4])
+        assert all(zone == "side" for _name, zone in zones[4:])
+        assert sum(c.quantity for c in deck.cards if c.zone == "main") == 8
+        assert sum(c.quantity for c in deck.cards if c.zone == "side") == 8
+
+    def test_sideboard_variants_and_inline_sb(self):
+        """Sideboard/Side board/SB: headers and inline SB: marker are detected."""
+        deck = parse_mtg_text(
+            "2 Counterspell (MH2) 267\nSideboard\n1 Abrade (MID) 399"
+        )
+        assert [c.zone for c in deck.cards] == ["main", "side"]
+
+        deck = parse_mtg_text(
+            "2 Counterspell (MH2) 267\nSide Board:\n1 Abrade (MID) 399"
+        )
+        assert [c.zone for c in deck.cards] == ["main", "side"]
+
+        deck = parse_mtg_text(
+            "2 Counterspell (MH2) 267\nSB: 1 Abrade (MID) 399\n1 Force of Will (UMA) 58"
+        )
+        assert [c.zone for c in deck.cards] == ["main", "side", "side"]
+
+    def test_main_header_switches_back(self):
+        """A Deck:/Mainboard: header after the sideboard returns to main."""
+        deck = parse_mtg_text(
+            "1 Abrade (MID) 399\nSIDEBOARD:\n2 Counterspell (MH2) 267\nMainboard:\n4 Lightning Bolt"
+        )
+        assert [c.zone for c in deck.cards] == ["main", "side", "main"]
+
+    def test_no_sideboard_section_regression(self):
+        """A list without sideboard section keeps everything as main."""
+        deck = parse_mtg_text(
+            "4 Lightning Bolt (STA) 42 *F*\n2 Counterspell (MH2) 267"
+        )
+        assert all(c.zone == "main" for c in deck.cards)
+        assert sum(c.quantity for c in deck.cards) == 6

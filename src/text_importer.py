@@ -461,9 +461,9 @@ def build_riftbound_deck_from_piltover_text(text: str, deck_name: str = "Importe
 # MTG (Magic: The Gathering) Text Parser
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# Regex for MTG format: "4 Lightning Bolt" or "1 Black Lotus (LEA)" or "1 Dark Leo & Shredder (TMT) 142" or "1 Mana Confluence (CMR) 721 *F*" or "1 Liesa, Shroud of Dusk (PLST) CMR-286"
+# Regex for MTG format: "4 Lightning Bolt" or "1 Black Lotus (LEA)" or "1 Dark Leo & Shredder (TMT) 142" or "1 Mana Confluence (CMR) 721 *F*" or "1 Liesa, Shroud of Dusk (PLST) CMR-286" or "1 Abrade (MID) 399 ★"
 _MTG_LINE_RE = re.compile(
-    r"^(\d+)\s+(.+?)(?:\s+\(([A-Z0-9]+)\)(?:\s+([A-Z0-9-]+))?)?(?:\s+\*[A-Z]+\*)?\s*$",
+    r"^(\d+)\s+(.+?)(?:\s+\(([A-Z0-9]+)\)(?:\s+([A-Z0-9-]+))?)?(?:\s+\*[A-Z]+\*)?(?:\s*★)?\s*$",
     re.IGNORECASE,
 )
 
@@ -476,11 +476,17 @@ def parse_mtg_text(text: str) -> list[tuple[int, str, str]]:
         1 Black Lotus (LEA)
         2 Counterspell (MH2)  # with optional set code
 
+    A "SIDEBOARD:"/"Sideboard"/"SB:" section header marks every following
+    card as sideboard (zone "side", same mechanism as the TCG importers);
+    a "Deck:"/"Mainboard:"/"Main:" header switches back to the main deck.
+    Bare headers without colon (e.g. Moxfield's "Deck" line) are accepted.
+
     Returns list of (quantity, name, set_code) tuples.
     """
     from src.deck_importer import DeckCard, FetchedDeck
 
     cards: list[DeckCard] = []
+    in_sideboard = False
 
     for line_num, raw_line in enumerate(text.splitlines(), start=1):
         line = raw_line.strip()
@@ -489,10 +495,24 @@ def parse_mtg_text(text: str) -> list[tuple[int, str, str]]:
         if not line or line.startswith("#") or line.startswith("//"):
             continue
 
-        # Check for sideboard marker
-        zone = "main"
-        if line.lower().startswith("sideboard:") or line.lower().startswith("sb:"):
-            continue  # TODO: Handle sideboard cards
+        # Section headers: "SIDEBOARD:"/"Sideboard"/"SB:" switch the
+        # following cards to the sideboard zone; "Deck:"/"Mainboard:"/
+        # "Main:" switch back to the main deck.
+        header = line.lower().rstrip(":").strip()
+        if header in ("sideboard", "side board", "sb", "side"):
+            in_sideboard = True
+            continue
+        if header in ("main", "mainboard", "main deck", "deck"):
+            in_sideboard = False
+            continue
+
+        # Inline sideboard marker: "SB: 2 Lightning Bolt (MH2) 67"
+        m_inline = re.match(r"^(?:sb|sideboard|side board)\s*:\s*(.+)$", line, re.IGNORECASE)
+        if m_inline:
+            line = m_inline.group(1).strip()
+            in_sideboard = True
+
+        zone = "side" if in_sideboard else "main"
 
         match = _MTG_LINE_RE.match(line)
         if not match:
