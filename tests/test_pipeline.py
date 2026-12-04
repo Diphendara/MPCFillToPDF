@@ -579,7 +579,7 @@ class TestBuildCropTasks:
         did, _, bled_p, crop = tasks[0]
         assert did == "ABC123"
         assert crop is True
-        assert bled_p.name.startswith("ABC123_v2_crop_")
+        assert bled_p.name.startswith("ABC123_v3_crop_")
 
     def test_local_id_with_crop_true(self, tmp_path):
         local = tmp_path / "local.jpg"

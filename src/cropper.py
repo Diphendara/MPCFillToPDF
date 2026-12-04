@@ -19,6 +19,11 @@ CARD_H_MM = 88.9
 # Mirror bleed to add around each trimmed card (mm)
 BLEED_MM = 1.0
 
+# Print-resolution budget: cap oversized local images at 600 DPI for the
+# card area (trim + bleed). Larger images only waste PDF size — the PDF
+# places them into a fixed physical box anyway.
+PRINT_DPI = 600
+
 # Rounded-corner fill: fraction of the shorter side used as corner radius
 _CORNER_RADIUS_FRAC = 0.04
 # Minimum luminance difference to consider a corner pixel "anomalous"
@@ -139,6 +144,44 @@ def _fill_rounded_corners(img: Image.Image) -> Image.Image:
     return img
 
 
+def _max_card_pixels(card_w_mm: float, card_h_mm: float, dpi: int = PRINT_DPI) -> tuple[int, int]:
+    """Pixel budget for one card (trim + bleed) at `dpi` print resolution."""
+    bleed_w_mm = card_w_mm + 2 * BLEED_MM
+    bleed_h_mm = card_h_mm + 2 * BLEED_MM
+    return (
+        round(bleed_w_mm / 25.4 * dpi),
+        round(bleed_h_mm / 25.4 * dpi),
+    )
+
+
+def _downscale_oversized(
+    img: Image.Image,
+    card_w_mm: float,
+    card_h_mm: float,
+    dpi: int = PRINT_DPI,
+) -> Image.Image:
+    """Shrink an image that exceeds the print-resolution budget for one card.
+
+    Only ever shrinks (never enlarges) and preserves the aspect ratio.
+    """
+    max_w, max_h = _max_card_pixels(card_w_mm, card_h_mm, dpi)
+    w, h = img.size
+    if w <= max_w and h <= max_h:
+        return img
+    scale = min(max_w / w, max_h / h)
+    new_size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    _log.info(
+        "Imagen sobredimensionada %dx%d -> %dx%d (presupuesto %dx%d a %d DPI)",
+        w,
+        h,
+        *new_size,
+        max_w,
+        max_h,
+        dpi,
+    )
+    return img.resize(new_size, Image.LANCZOS)
+
+
 def _crop_to_trim(img: Image.Image) -> Image.Image:
     w, h = img.size
     bx = round(w * _BLEED_X)
@@ -211,6 +254,7 @@ def process_for_pdf(
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         # OSError covers FileNotFoundError and PIL.UnidentifiedImageError.
         raise RuntimeError(f"No se puede abrir la imagen '{input_path}': {exc}") from exc
+    img = _downscale_oversized(img, card_w_mm, card_h_mm)
     trimmed = _crop_to_trim(img) if crop_borders else img
     if not crop_borders:
         # Scryfall images may have rounded corners with dark pixels

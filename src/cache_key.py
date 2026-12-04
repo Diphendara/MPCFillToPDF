@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-TRANSFORM_CACHE_VERSION = "v2"
+TRANSFORM_CACHE_VERSION = "v3"  # v3: oversized local images are downscaled
 
 
 def crop_cache_filename(
