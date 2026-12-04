@@ -123,6 +123,32 @@ def _hex_to_rgb(hex_color: str) -> tuple[float, float, float]:
     return r / 255.0, g / 255.0, b / 255.0
 
 
+# Watermark ("Proxy" label) drawn on every card, bottom-right of the trim area
+WATERMARK_DEFAULT_TEXT = "Proxy"
+WATERMARK_COLOR = (0.55, 0.55, 0.55)  # mid grey: visible but unobtrusive
+WATERMARK_FONT_SIZE = 7.0  # pt
+WATERMARK_PAD = 2.0  # pt inset from the trim corner
+
+
+def _draw_watermark(page: pymupdf.Page, rect: pymupdf.Rect, text: str) -> None:
+    """Draw a small grey label near the bottom-right of a card's trim area.
+
+    `rect` is the full image rect (trim + bleed); the label sits inside the
+    trim box so it survives cutting.
+    """
+    font = pymupdf.Font("helv")
+    text_w = font.text_length(text, fontsize=WATERMARK_FONT_SIZE)
+    x = rect.x1 - BLEED - WATERMARK_PAD - text_w
+    y = rect.y1 - BLEED - WATERMARK_PAD
+    page.insert_text(
+        (x, y),
+        text,
+        fontsize=WATERMARK_FONT_SIZE,
+        color=WATERMARK_COLOR,
+        fontname="helv",
+    )
+
+
 def _insert_image(
     page: pymupdf.Page,
     image_xrefs: dict[str, int],
@@ -261,6 +287,7 @@ def _draw_page(
     cut_line_style: str = DEFAULT_CUT_LINE_STYLE,
     cut_line_width: float = DEFAULT_CUT_LINE_WIDTH,
     cut_line_over_cards: bool = DEFAULT_CUT_LINE_OVER_CARDS,
+    watermark_text: str = "",
     _valid_paths: set[str] | None = None,
 ) -> None:
     color_rgb = _hex_to_rgb(cut_line_color)
@@ -290,6 +317,8 @@ def _draw_page(
                 y - BLEED + layout.card_h + 2 * BLEED,
             )
             _insert_image(page, image_xrefs, img_path, rect)
+            if watermark_text:
+                _draw_watermark(page, rect, watermark_text)
 
     if cut_line_over_cards:
         _draw_crop_marks(page, layout, color_rgb, cut_line_style, cut_line_width)
@@ -348,6 +377,7 @@ def _render_chunk(
     cut_line_over_backs: bool,
     cancel_event: Event | None,
     layout: CardLayout = STANDARD_LAYOUT,
+    watermark_text: str = "",
 ) -> None:
     """Write a duplex-safe chunk, preserving its original global page labels."""
     # Pre-validate image paths once per chunk to avoid per-slot exists() syscalls.
@@ -379,6 +409,7 @@ def _render_chunk(
                 cut_line_style=front_style,
                 cut_line_width=cut_line_width,
                 cut_line_over_cards=front_over,
+                watermark_text=watermark_text,
                 _valid_paths=_valid,
             )
 
@@ -404,6 +435,7 @@ def _render_chunk(
                     cut_line_style=back_style,
                     cut_line_width=cut_line_width,
                     cut_line_over_cards=back_over,
+                    watermark_text=watermark_text,
                     _valid_paths=_valid,
                 )
         doc.save(str(path), deflate=True, garbage=3)
@@ -430,6 +462,7 @@ def generate(
     cut_line_over_backs: bool = DEFAULT_CUT_LINE_OVER_BACKS,
     layout: CardLayout = STANDARD_LAYOUT,
     fallback_base_name: str | None = None,
+    watermark_text: str = "",
 ) -> list[Path]:
     """Generate one or more PDFs in `output_dir`.
 
@@ -438,6 +471,9 @@ def generate(
     even page so each chunk is independently duplex-ready.
 
     When `fronts_only=True`, only front pages are emitted (no back pages).
+
+    When `watermark_text` is non-empty, that text is drawn in small grey type
+    near the bottom-right of every card placed on the page (fronts and backs).
 
     Output: `<base_name>.pdf` if a single chunk fits, otherwise
     `<base_name>_1.pdf`, `<base_name>_2.pdf`, …
@@ -530,6 +566,7 @@ def generate(
             cut_line_over_backs,
             cancel_event,
             layout,
+            watermark_text,
         )
         if rendered.stat().st_size <= max_bytes or len(chunk) == 1:
             return [(chunk, rendered)]

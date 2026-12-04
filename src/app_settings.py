@@ -14,6 +14,7 @@ DEFAULT_CUT_LINE_OVER_CARDS = False
 DEFAULT_CUT_LINE_OVER_FRONTS = True
 DEFAULT_CUT_LINE_OVER_BACKS = True
 DEFAULT_MAX_PDF_SIZE_MB = 200
+DEFAULT_WATERMARK_TEXT = "Proxy"
 MIN_MAX_PDF_SIZE_MB = 1
 MAX_MAX_PDF_SIZE_MB = 2_500
 
@@ -30,6 +31,7 @@ class AppSettings:
     cut_line_over_fronts: bool = DEFAULT_CUT_LINE_OVER_FRONTS
     cut_line_over_backs: bool = DEFAULT_CUT_LINE_OVER_BACKS
     max_pdf_size_mb: int = DEFAULT_MAX_PDF_SIZE_MB
+    watermark_text: str = DEFAULT_WATERMARK_TEXT
 
 
 def _settings_path(base_dir: Path) -> Path:
@@ -68,6 +70,7 @@ def load_settings(base_dir: Path) -> AppSettings:
             max_pdf_size_mb = max(MIN_MAX_PDF_SIZE_MB, min(MAX_MAX_PDF_SIZE_MB, max_pdf_size_mb))
         except (TypeError, ValueError):
             max_pdf_size_mb = DEFAULT_MAX_PDF_SIZE_MB
+        watermark_text = str(data.get("watermark_text", DEFAULT_WATERMARK_TEXT)).strip()
         return AppSettings(
             output_dir=output_dir,
             cut_line_color=color,
@@ -77,6 +80,7 @@ def load_settings(base_dir: Path) -> AppSettings:
             cut_line_over_fronts=over_fronts,
             cut_line_over_backs=over_backs,
             max_pdf_size_mb=max_pdf_size_mb,
+            watermark_text=watermark_text,
         )
     except (OSError, ValueError, TypeError) as exc:
         # OSError: unreadable file; ValueError: invalid JSON; TypeError:
@@ -99,6 +103,7 @@ def save_settings(settings: AppSettings, base_dir: Path) -> None:
             "cut_line_over_fronts": settings.cut_line_over_fronts,
             "cut_line_over_backs": settings.cut_line_over_backs,
             "max_pdf_size_mb": settings.max_pdf_size_mb,
+            "watermark_text": settings.watermark_text,
         }
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")

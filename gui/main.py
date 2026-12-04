@@ -171,6 +171,7 @@ class ExecutionRequest:
     cut_line_over_fronts: bool
     cut_line_over_backs: bool
     max_pdf_bytes: int
+    watermark_text: str
 
 
 class App(
@@ -814,6 +815,7 @@ class App(
             cut_line_over_fronts=self._settings.cut_line_over_fronts,
             cut_line_over_backs=self._settings.cut_line_over_backs,
             max_pdf_bytes=self._settings.max_pdf_size_mb * 1_000_000,
+            watermark_text=self._settings.watermark_text,
         )
 
     def _confirm_cut_lines(self) -> bool:
@@ -1053,6 +1055,7 @@ class App(
         cut_line_over_fronts = request.cut_line_over_fronts
         cut_line_over_backs = request.cut_line_over_backs
         max_pdf_bytes = request.max_pdf_bytes
+        watermark_text = request.watermark_text
         ygo_decks = request.ygo_decks
         op_decks = request.op_decks
         rb_decks = request.rb_decks
@@ -1143,6 +1146,7 @@ class App(
                         cut_line_over_fronts=cut_line_over_fronts,
                         cut_line_over_backs=cut_line_over_backs,
                         max_pdf_bytes=max_pdf_bytes,
+                        watermark_text=watermark_text,
                     )
                 )
             combined_run = build_combined_print_run(batches)
@@ -1226,6 +1230,7 @@ class App(
                     cut_line_over_fronts=cut_line_over_fronts,
                     cut_line_over_backs=cut_line_over_backs,
                     max_pdf_bytes=max_pdf_bytes,
+                    watermark_text=watermark_text,
                 )
                 generated.extend(pdfs)
                 manifest = write_manifest(plan_, reports, run_dir)
@@ -1276,6 +1281,7 @@ class App(
                     cut_line_over_fronts=cut_line_over_fronts,
                     cut_line_over_backs=cut_line_over_backs,
                     max_pdf_bytes=max_pdf_bytes,
+                    watermark_text=watermark_text,
                 )
                 generated.extend(pdfs)
                 manifest = None
