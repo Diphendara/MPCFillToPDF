@@ -252,8 +252,6 @@ class SettingsTabMixin:
         self._persist_settings()
 
     def _on_settings_watermark_changed(self) -> None:
-        from src.app_settings import DEFAULT_WATERMARK_TEXT
-
         self._settings.watermark_text = (
             DEFAULT_WATERMARK_TEXT if self._settings_watermark_var.get() else ""
         )
