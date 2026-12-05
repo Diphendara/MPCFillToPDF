@@ -190,13 +190,15 @@ class TestGenerateState:
         app._refresh_generate_state()
         assert "disabled" not in str(app.soriano_btn.state())
 
-    def test_disabled_fronts_alone_no_backs(self, app, tmp_path):
+    def test_enabled_fronts_alone_no_backs(self, app, tmp_path):
+        """Fronts alone enable generation (generic cardback is used as fallback)."""
         app.state.local_fronts.append(make_rgb_image(tmp_path / "f.jpg"))
         app.state.front_back_paths.append(None)
         app.state.local_front_crop.append(False)
         app.running = False
         app._refresh_generate_state()
-        assert "disabled" in str(app.soriano_btn.state())
+        assert "disabled" not in str(app.soriano_btn.state())
+        assert "disabled" not in str(app.fronts_only_btn.state())
 
     def test_enabled_fronts_with_backs(self, app, tmp_path):
         front = make_rgb_image(tmp_path / "f.jpg")

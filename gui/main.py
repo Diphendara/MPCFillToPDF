@@ -751,7 +751,7 @@ class App(
     def _refresh_generate_state(self) -> None:
         ready = (
             bool(self.state.xml_paths)
-            or (self.state.local_fronts and self.state.local_backs)
+            or bool(self.state.local_fronts)
             or self._op_decks
             or self._rb_decks
             or self._lorcana_decks
@@ -936,14 +936,6 @@ class App(
                 APP_TITLE,
                 "Selecciona al menos un XML, imágenes locales, o un mazo de "
                 "One Piece, Riftbound, Lorcana o desde una URL.",
-            )
-            return
-
-        if not self.state.xml_paths and self.state.local_fronts and not self.state.local_backs:
-            messagebox.showerror(
-                APP_TITLE,
-                "Sin XMLs se necesita al menos un back local "
-                "(el primero actúa como reverso por defecto).",
             )
             return
 
@@ -1242,7 +1234,9 @@ class App(
                 elif combined_run.default_back is not None:
                     default_back = combined_run.default_back
                 else:
-                    raise ValueError("No se encontró reverso por defecto.")
+                    # Fronts without any assigned back: fall back to the
+                    # bundled generic cardback (same one used by URL decks).
+                    default_back = resources_dir() / "backs" / "mtg" / "back.jpg"
                 parts = [
                     p
                     for p in [
