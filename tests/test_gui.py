@@ -5,9 +5,11 @@ automatically when no display is available (e.g. headless CI).
 """
 
 import tkinter as tk
+import tkinter.ttk as ttk
 
 import pytest
 
+from gui.locals_tab import LocalsTabMixin
 from src.parser import parse
 from tests.conftest import make_rgb_image, make_xml
 
@@ -190,13 +192,15 @@ class TestGenerateState:
         app._refresh_generate_state()
         assert "disabled" not in str(app.soriano_btn.state())
 
-    def test_disabled_fronts_alone_no_backs(self, app, tmp_path):
+    def test_enabled_fronts_alone_no_backs(self, app, tmp_path):
+        """Fronts alone enable generation (generic cardback is used as fallback)."""
         app.state.local_fronts.append(make_rgb_image(tmp_path / "f.jpg"))
         app.state.front_back_paths.append(None)
         app.state.local_front_crop.append(False)
         app.running = False
         app._refresh_generate_state()
-        assert "disabled" in str(app.soriano_btn.state())
+        assert "disabled" not in str(app.soriano_btn.state())
+        assert "disabled" not in str(app.fronts_only_btn.state())
 
     def test_enabled_fronts_with_backs(self, app, tmp_path):
         front = make_rgb_image(tmp_path / "f.jpg")
@@ -337,9 +341,69 @@ class TestFrontMultiselection:
         app._front_multiselect_var.set(True)
         app._refresh_front_rows()
 
-        app._front_rows[0]["frame"].winfo_children()[2].event_generate("<ButtonPress-1>")
+        # Delete button is child 0; the selectable number label is child 1.
+        app._front_rows[0]["frame"].winfo_children()[1].event_generate("<ButtonPress-1>")
 
         assert app._front_selected_indices == {0}
+
+    def test_front_rows_render_delete_button_first(self, app, tmp_path):
+        """The trash button is the first widget of each front row."""
+        front = make_rgb_image(tmp_path / "front.jpg")
+        app.state.local_fronts.append(front)
+        app.state.front_back_paths.append(None)
+        app.state.local_front_crop.append(False)
+        app._refresh_front_rows()
+
+        children = app._front_rows[0]["frame"].winfo_children()
+        assert isinstance(children[0], ttk.Button)
+        assert children[0].cget("text") == "🗑"
+
+    def test_front_delete_button_wires_to_remove_front(self, app, tmp_path):
+        front = make_rgb_image(tmp_path / "front.jpg")
+        app.state.local_fronts.append(front)
+        app.state.front_back_paths.append(None)
+        app.state.local_front_crop.append(False)
+        app._refresh_front_rows()
+
+        button = app._front_rows[0]["frame"].winfo_children()[0]
+        button.invoke()
+
+        assert app.state.local_fronts == []
+
+    def test_back_rows_render_delete_button_first(self, app, tmp_path):
+        """The trash button is the first widget of each back row."""
+        back = make_rgb_image(tmp_path / "back.jpg")
+        app.state.local_backs.append(back)
+        app.state.local_back_crop.append(False)
+        app._refresh_back_rows()
+
+        children = app._back_rows[0]["frame"].winfo_children()
+        assert isinstance(children[0], ttk.Button)
+        assert children[0].cget("text") == "🗑"
+
+    def test_back_delete_button_wires_to_remove_back(self, app, tmp_path):
+        back = make_rgb_image(tmp_path / "back.jpg")
+        app.state.local_backs.append(back)
+        app.state.local_back_crop.append(False)
+        app._refresh_back_rows()
+
+        button = app._back_rows[0]["frame"].winfo_children()[0]
+        button.invoke()
+
+        assert app.state.local_backs == []
+
+    def test_back_choice_number_parses_name_format(self):
+        assert LocalsTabMixin._back_choice_number("3 — back.jpg") == 3
+        assert LocalsTabMixin._back_choice_number("12 — b…") == 12
+
+    def test_back_choice_number_parses_bare_number(self):
+        assert LocalsTabMixin._back_choice_number("7") == 7
+
+    def test_back_choice_number_dash_is_none(self):
+        assert LocalsTabMixin._back_choice_number("—") is None
+
+    def test_back_choice_number_garbage_is_none(self):
+        assert LocalsTabMixin._back_choice_number("abc") is None
 
     def test_back_change_applies_to_selected_fronts(self, app, tmp_path):
         back = make_rgb_image(tmp_path / "back.jpg")

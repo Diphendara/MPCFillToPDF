@@ -193,6 +193,12 @@ class LocalsTabMixin:
             row = ttk.Frame(self.backs_inner)
             row.pack(fill=tk.X, pady=1, padx=2)
 
+            ttk.Button(
+                row,
+                text="🗑",
+                width=2,
+                command=lambda idx=i: self._remove_back(idx),
+            ).pack(side=tk.LEFT, padx=(0, 4))
             ttk.Label(row, text=f"{i + 1:>3}.", width=4, anchor="e").pack(side=tk.LEFT)
             name_lbl = ttk.Label(
                 row,
@@ -210,13 +216,6 @@ class LocalsTabMixin:
                 variable=crop_var,
                 command=lambda idx=i, v=crop_var: self._on_back_crop_change(idx, v),
             ).pack(side=tk.LEFT, padx=(4, 6))
-
-            ttk.Button(
-                row,
-                text="✕",
-                width=2,
-                command=lambda idx=i: self._remove_back(idx),
-            ).pack(side=tk.RIGHT)
 
             self._back_rows.append({"frame": row, "crop_var": crop_var})
 
@@ -260,12 +259,19 @@ class LocalsTabMixin:
             self._refresh_front_rows()
             self._refresh_generate_state()
 
+    @staticmethod
+    def _back_choice_number(choice: str) -> int | None:
+        """Parse a back-selector choice like "3 — back.jpg" (or bare "3") into 3."""
+        head = choice.split("—", 1)[0].strip()  # em dash separator
+        try:
+            return int(head)
+        except (TypeError, ValueError):
+            return None
+
     def _on_front_back_change(self, idx: int, var: tk.StringVar) -> None:
         """Combobox callback: maps the displayed choice back to a Path or None."""
-        choice = var.get()
-        try:
-            n = int(choice)
-        except (TypeError, ValueError):
+        n = self._back_choice_number(var.get())
+        if n is None:
             back_path = None
         else:
             back_path = (
@@ -344,7 +350,9 @@ class LocalsTabMixin:
         self._fronts_empty_label.pack_forget()
         self._front_selected_indices.intersection_update(range(len(self.state.local_fronts)))
 
-        numbered = [str(i) for i in range(1, len(self.state.local_backs) + 1)]
+        numbered = [
+            f"{i + 1} — {ellipsize(path.name, 30)}" for i, path in enumerate(self.state.local_backs)
+        ]
         combo_values = ["—", *numbered]
         backs_present = bool(numbered)
 
@@ -358,6 +366,12 @@ class LocalsTabMixin:
             )
             row.pack(fill=tk.X, pady=1, padx=2)
 
+            ttk.Button(
+                row,
+                text="🗑",
+                width=2,
+                command=lambda idx=i: self._remove_front(idx),
+            ).pack(side=tk.LEFT, padx=(0, 4))
             number_lbl = tk.Label(row, text=f"{i + 1:>3}.", width=4, anchor="e", bg=row_color)
             number_lbl.pack(side=tk.LEFT)
             front_name_lbl = tk.Label(
@@ -398,13 +412,13 @@ class LocalsTabMixin:
             if assigned is None:
                 var.set("—")
             else:
-                var.set(str(self.state.local_backs.index(assigned) + 1))
+                var.set(numbered[self.state.local_backs.index(assigned)])
             combo = ttk.Combobox(
                 row,
                 values=combo_values,
                 textvariable=var,
                 state="readonly" if backs_present else "disabled",
-                width=4,
+                width=34,
             )
             combo.bind(
                 "<<ComboboxSelected>>",
@@ -419,13 +433,6 @@ class LocalsTabMixin:
                 variable=crop_var,
                 command=lambda idx=i, v=crop_var: self._on_front_crop_change(idx, v),
             ).pack(side=tk.LEFT, padx=(4, 6))
-
-            ttk.Button(
-                row,
-                text="✕",
-                width=2,
-                command=lambda idx=i: self._remove_front(idx),
-            ).pack(side=tk.RIGHT)
 
             self._front_rows.append(
                 {

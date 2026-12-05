@@ -187,6 +187,7 @@ def run_locals_only(
     cut_line_over_backs: bool = DEFAULT_CUT_LINE_OVER_BACKS,
     max_pdf_bytes: int = MAX_PDF_BYTES,
     layout: CardLayout = STANDARD_LAYOUT,
+    watermark_text: str = "",
 ) -> list[Path]:
     """Generate PDF(s) only from local images (no XML).
 
@@ -215,6 +216,7 @@ def run_locals_only(
         cut_line_over_backs=cut_line_over_backs,
         max_pdf_bytes=max_pdf_bytes,
         layout=layout,
+        watermark_text=watermark_text,
     )
 
 
@@ -348,6 +350,7 @@ def _render_pdf_job(
     max_pdf_bytes: int,
     layout: CardLayout = STANDARD_LAYOUT,
     fallback_base_name: str | None = None,
+    watermark_text: str = "",
 ) -> list[Path]:
     """Render one normalized slot job through the sole PDF-generation seam."""
     return generate(
@@ -369,6 +372,7 @@ def _render_pdf_job(
         cut_line_over_backs=cut_line_over_backs,
         layout=layout,
         fallback_base_name=fallback_base_name,
+        watermark_text=watermark_text,
     )
 
 
@@ -392,6 +396,7 @@ def _run_xmls(
     cut_line_over_backs: bool = DEFAULT_CUT_LINE_OVER_BACKS,
     max_pdf_bytes: int = MAX_PDF_BYTES,
     layout: CardLayout = STANDARD_LAYOUT,
+    watermark_text: str = "",
 ) -> list[Path]:
     extra_fronts = [Path(p) for p in (extra_fronts or [])]
     # extra_backs is parallel to extra_fronts; entries may be None to mean
@@ -515,6 +520,7 @@ def _run_xmls(
         cut_line_over_fronts=cut_line_over_fronts,
         cut_line_over_backs=cut_line_over_backs,
         layout=layout,
+        watermark_text=watermark_text,
     )
 
 
@@ -606,6 +612,7 @@ def run_plan(
     cut_line_over_fronts: bool = DEFAULT_CUT_LINE_OVER_FRONTS,
     cut_line_over_backs: bool = DEFAULT_CUT_LINE_OVER_BACKS,
     max_pdf_bytes: int = MAX_PDF_BYTES,
+    watermark_text: str = "",
 ) -> list[Path]:
     """Download ALL images first, then crop all, then generate each job's PDFs.
 
@@ -772,6 +779,7 @@ def run_plan(
             cut_line_over_fronts=cut_line_over_fronts,
             cut_line_over_backs=cut_line_over_backs,
             fallback_base_name=jd.fallback_base_name,
+            watermark_text=watermark_text,
         )
         all_outputs.extend(outputs)
 

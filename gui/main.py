@@ -171,6 +171,7 @@ class ExecutionRequest:
     cut_line_over_fronts: bool
     cut_line_over_backs: bool
     max_pdf_bytes: int
+    watermark_text: str
 
 
 class App(
@@ -750,7 +751,7 @@ class App(
     def _refresh_generate_state(self) -> None:
         ready = (
             bool(self.state.xml_paths)
-            or (self.state.local_fronts and self.state.local_backs)
+            or bool(self.state.local_fronts)
             or self._op_decks
             or self._rb_decks
             or self._lorcana_decks
@@ -814,6 +815,7 @@ class App(
             cut_line_over_fronts=self._settings.cut_line_over_fronts,
             cut_line_over_backs=self._settings.cut_line_over_backs,
             max_pdf_bytes=self._settings.max_pdf_size_mb * 1_000_000,
+            watermark_text=self._settings.watermark_text,
         )
 
     def _confirm_cut_lines(self) -> bool:
@@ -937,14 +939,6 @@ class App(
             )
             return
 
-        if not self.state.xml_paths and self.state.local_fronts and not self.state.local_backs:
-            messagebox.showerror(
-                APP_TITLE,
-                "Sin XMLs se necesita al menos un back local "
-                "(el primero actúa como reverso por defecto).",
-            )
-            return
-
         if not self._confirm_cut_lines():
             return
 
@@ -1053,6 +1047,7 @@ class App(
         cut_line_over_fronts = request.cut_line_over_fronts
         cut_line_over_backs = request.cut_line_over_backs
         max_pdf_bytes = request.max_pdf_bytes
+        watermark_text = request.watermark_text
         ygo_decks = request.ygo_decks
         op_decks = request.op_decks
         rb_decks = request.rb_decks
@@ -1143,6 +1138,7 @@ class App(
                         cut_line_over_fronts=cut_line_over_fronts,
                         cut_line_over_backs=cut_line_over_backs,
                         max_pdf_bytes=max_pdf_bytes,
+                        watermark_text=watermark_text,
                     )
                 )
             combined_run = build_combined_print_run(batches)
@@ -1226,6 +1222,7 @@ class App(
                     cut_line_over_fronts=cut_line_over_fronts,
                     cut_line_over_backs=cut_line_over_backs,
                     max_pdf_bytes=max_pdf_bytes,
+                    watermark_text=watermark_text,
                 )
                 generated.extend(pdfs)
                 manifest = write_manifest(plan_, reports, run_dir)
@@ -1237,7 +1234,9 @@ class App(
                 elif combined_run.default_back is not None:
                     default_back = combined_run.default_back
                 else:
-                    raise ValueError("No se encontró reverso por defecto.")
+                    # Fronts without any assigned back: fall back to the
+                    # bundled generic cardback (same one used by URL decks).
+                    default_back = resources_dir() / "backs" / "mtg" / "back.jpg"
                 parts = [
                     p
                     for p in [
@@ -1276,6 +1275,7 @@ class App(
                     cut_line_over_fronts=cut_line_over_fronts,
                     cut_line_over_backs=cut_line_over_backs,
                     max_pdf_bytes=max_pdf_bytes,
+                    watermark_text=watermark_text,
                 )
                 generated.extend(pdfs)
                 manifest = None
