@@ -13,7 +13,9 @@ from src.cropper import (
     CARD_H_MM,
     CARD_W_MM,
     _add_mirror_bleed,
+    _downscale_oversized,
     _fill_rounded_corners,
+    _max_card_pixels,
     process_for_pdf,
 )
 from src.pdf_generator import YUGIOH_LAYOUT
@@ -82,10 +84,14 @@ def test_process_for_pdf_center_crops_wide_yugioh_back_to_card_aspect(tmp_path):
 
     process_for_pdf(inp, out, crop_borders=False, card_w_mm=59, card_h_mm=86)
 
-    trimmed_width = round(4210 * 59 / 86)
+    # The oversized source is downscaled to the 600-DPI budget for 59x86mm first.
+    max_w, max_h = _max_card_pixels(59, 86)
+    scale = min(max_w / 3012, max_h / 4210)
+    downscaled_h = round(4210 * scale)
+    trimmed_width = round(downscaled_h * 59 / 86)
     bleed_x = round(trimmed_width / 59)
-    bleed_y = round(4210 / 86)
-    assert Image.open(out).size == (trimmed_width + 2 * bleed_x, 4210 + 2 * bleed_y)
+    bleed_y = round(downscaled_h / 86)
+    assert Image.open(out).size == (trimmed_width + 2 * bleed_x, downscaled_h + 2 * bleed_y)
 
 
 def test_process_for_pdf_without_crop_is_larger(tmp_path):
@@ -276,3 +282,47 @@ class TestFillRoundedCorners:
         by = round(ch * BLEED_MM / CARD_H_MM)
         # The pixel at the original top-left should now be the border color
         assert result.getpixel((bx, by)) == border
+
+
+class TestDownscaleOversized:
+    """Oversized local images are shrunk to the print-resolution budget."""
+
+    def test_small_image_untouched(self):
+        img = Image.new("RGB", (800, 1100), (10, 200, 30))
+        result = _downscale_oversized(img, CARD_W_MM, CARD_H_MM)
+        assert result.size == (800, 1100)
+
+    def test_oversized_image_shrunk_within_budget(self):
+        img = Image.new("RGB", (4000, 5600), (10, 200, 30))
+        result = _downscale_oversized(img, CARD_W_MM, CARD_H_MM)
+        max_w, max_h = _max_card_pixels(CARD_W_MM, CARD_H_MM)
+        assert result.size[0] <= max_w
+        assert result.size[1] <= max_h
+        # Never enlarges
+        assert result.size[0] < 4000
+        # Aspect ratio preserved (within rounding)
+        assert abs(result.size[0] / result.size[1] - 4000 / 5600) < 0.01
+
+    def test_never_enlarges_small_images(self):
+        img = Image.new("RGB", (50, 60), (10, 200, 30))
+        result = _downscale_oversized(img, CARD_W_MM, CARD_H_MM)
+        assert result.size == (50, 60)
+
+    def test_max_card_pixels_budget(self):
+        max_w, max_h = _max_card_pixels(CARD_W_MM, CARD_H_MM)
+        # 600 DPI on (63.5 + 2*1.0) x (88.9 + 2*1.0) mm
+        assert max_w == round((CARD_W_MM + 2 * BLEED_MM) / 25.4 * 600)
+        assert max_h == round((CARD_H_MM + 2 * BLEED_MM) / 25.4 * 600)
+
+    def test_process_for_pdf_downscales_oversized_local(self, tmp_path):
+        """process_for_pdf (nocrop path, as used for local images) shrinks."""
+        Image.new("RGB", (4000, 5600), (200, 10, 10)).save(str(tmp_path / "big.jpg"))
+        out = tmp_path / "bled.jpg"
+        process_for_pdf(tmp_path / "big.jpg", out, crop_borders=False)
+        result = Image.open(out)
+        max_w, max_h = _max_card_pixels(CARD_W_MM, CARD_H_MM)
+        # bled adds mirror bleed, so allow +2*bx/+2*by on top of the budget
+        bx = round(result.size[0] * BLEED_MM / (CARD_W_MM + 2 * BLEED_MM))
+        by = round(result.size[1] * BLEED_MM / (CARD_H_MM + 2 * BLEED_MM))
+        assert result.size[0] - 2 * bx <= max_w
+        assert result.size[1] - 2 * by <= max_h

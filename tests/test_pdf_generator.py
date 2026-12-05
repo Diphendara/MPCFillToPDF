@@ -500,3 +500,85 @@ class TestGenerateCutLineParams:
             cut_line_over_backs=False,
         )
         assert len(results) == 1 and results[0].exists()
+
+
+# ─── watermark ──────────────────────────────────────────────────────────────
+
+
+def _page_texts(pdf_path: Path) -> list[str]:
+    doc = pymupdf.open(str(pdf_path))
+    try:
+        return [page.get_text() for page in doc]
+    finally:
+        doc.close()
+
+
+def test_generate_watermark_draws_proxy_on_every_card(tmp_path):
+    img = _img(tmp_path / "card.jpg")
+    slots, front, back = _slot_maps(3)
+    id_map = _id_to_path(front, back, img)
+
+    results = generate(
+        tmp_path / "out",
+        "deck",
+        slots,
+        front,
+        back,
+        id_map,
+        watermark_text="Proxy",
+    )
+    assert len(results) == 1
+    texts = _page_texts(results[0])
+    # 3 cards -> front page has 3 'Proxy' labels, back page another 3.
+    assert sum(t.count("Proxy") for t in texts) == 6
+
+
+def test_generate_no_watermark_by_default(tmp_path):
+    img = _img(tmp_path / "card.jpg")
+    slots, front, back = _slot_maps(2)
+    id_map = _id_to_path(front, back, img)
+
+    results = generate(tmp_path / "out", "deck", slots, front, back, id_map)
+    assert len(results) == 1
+    texts = _page_texts(results[0])
+    assert all("Proxy" not in t for t in texts)
+
+
+def test_generate_empty_watermark_text_draws_nothing(tmp_path):
+    img = _img(tmp_path / "card.jpg")
+    slots, front, back = _slot_maps(1)
+    id_map = _id_to_path(front, back, img)
+
+    results = generate(
+        tmp_path / "out",
+        "deck",
+        slots,
+        front,
+        back,
+        id_map,
+        watermark_text="",
+    )
+    assert len(results) == 1
+    texts = _page_texts(results[0])
+    # Pages carry printer marks but no watermark text.
+    assert all("Proxy" not in t for t in texts)
+
+
+def test_generate_watermark_fronts_only(tmp_path):
+    img = _img(tmp_path / "card.jpg")
+    slots, front, back = _slot_maps(2)
+    id_map = _id_to_path(front, back, img)
+
+    results = generate(
+        tmp_path / "out",
+        "deck",
+        slots,
+        front,
+        back,
+        id_map,
+        fronts_only=True,
+        watermark_text="Proxy",
+    )
+    assert len(results) == 1
+    texts = _page_texts(results[0])
+    assert sum(t.count("Proxy") for t in texts) == 2

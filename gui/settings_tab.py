@@ -15,6 +15,7 @@ from src.app_settings import (
     DEFAULT_CUT_LINE_STYLE,
     DEFAULT_CUT_LINE_WIDTH,
     DEFAULT_MAX_PDF_SIZE_MB,
+    DEFAULT_WATERMARK_TEXT,
     MAX_MAX_PDF_SIZE_MB,
     MIN_MAX_PDF_SIZE_MB,
     save_settings,
@@ -154,6 +155,15 @@ class SettingsTabMixin:
         if self._settings.cut_line_style == "full":
             self._over_cards_sub_frame.pack(anchor=tk.W, padx=(20, 0), pady=(4, 0))
 
+        # Marca de agua "Proxy"
+        self._settings_watermark_var = tk.BooleanVar(value=bool(self._settings.watermark_text))
+        ttk.Checkbutton(
+            outer,
+            text='Marca "Proxy" en las cartas',
+            variable=self._settings_watermark_var,
+            command=self._on_settings_watermark_changed,
+        ).pack(anchor=tk.W, pady=(4, 0))
+
         ttk.Separator(outer, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=(8, 12))
 
         # ── Botón de restablecer ─────────────────────────────────────────────
@@ -241,6 +251,12 @@ class SettingsTabMixin:
         self._settings.cut_line_over_backs = self._settings_over_backs_var.get()
         self._persist_settings()
 
+    def _on_settings_watermark_changed(self) -> None:
+        self._settings.watermark_text = (
+            DEFAULT_WATERMARK_TEXT if self._settings_watermark_var.get() else ""
+        )
+        self._persist_settings()
+
     def _settings_reset(self) -> None:
         self._settings.output_dir = None
         self._settings.cut_line_color = DEFAULT_CUT_LINE_COLOR
@@ -250,6 +266,7 @@ class SettingsTabMixin:
         self._settings.cut_line_over_fronts = DEFAULT_CUT_LINE_OVER_FRONTS
         self._settings.cut_line_over_backs = DEFAULT_CUT_LINE_OVER_BACKS
         self._settings.max_pdf_size_mb = DEFAULT_MAX_PDF_SIZE_MB
+        self._settings.watermark_text = DEFAULT_WATERMARK_TEXT
 
         self._custom_output_dir = None
         self.out_dir_var.set(str(output_dir()))
@@ -261,6 +278,7 @@ class SettingsTabMixin:
         self._settings_over_fronts_var.set(DEFAULT_CUT_LINE_OVER_FRONTS)
         self._settings_over_backs_var.set(DEFAULT_CUT_LINE_OVER_BACKS)
         self._settings_max_pdf_size_var.set(str(DEFAULT_MAX_PDF_SIZE_MB))
+        self._settings_watermark_var.set(bool(DEFAULT_WATERMARK_TEXT))
         self._over_cards_sub_frame.pack_forget()
         self._persist_settings()
 
