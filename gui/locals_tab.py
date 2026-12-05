@@ -260,12 +260,19 @@ class LocalsTabMixin:
             self._refresh_front_rows()
             self._refresh_generate_state()
 
+    @staticmethod
+    def _back_choice_number(choice: str) -> int | None:
+        """Parse a back-selector choice like "3 — back.jpg" (or bare "3") into 3."""
+        head = choice.split("—", 1)[0].strip()  # em dash separator
+        try:
+            return int(head)
+        except (TypeError, ValueError):
+            return None
+
     def _on_front_back_change(self, idx: int, var: tk.StringVar) -> None:
         """Combobox callback: maps the displayed choice back to a Path or None."""
-        choice = var.get()
-        try:
-            n = int(choice)
-        except (TypeError, ValueError):
+        n = self._back_choice_number(var.get())
+        if n is None:
             back_path = None
         else:
             back_path = (
@@ -344,7 +351,9 @@ class LocalsTabMixin:
         self._fronts_empty_label.pack_forget()
         self._front_selected_indices.intersection_update(range(len(self.state.local_fronts)))
 
-        numbered = [str(i) for i in range(1, len(self.state.local_backs) + 1)]
+        numbered = [
+            f"{i + 1} — {ellipsize(path.name, 30)}" for i, path in enumerate(self.state.local_backs)
+        ]
         combo_values = ["—", *numbered]
         backs_present = bool(numbered)
 
@@ -398,13 +407,13 @@ class LocalsTabMixin:
             if assigned is None:
                 var.set("—")
             else:
-                var.set(str(self.state.local_backs.index(assigned) + 1))
+                var.set(numbered[self.state.local_backs.index(assigned)])
             combo = ttk.Combobox(
                 row,
                 values=combo_values,
                 textvariable=var,
                 state="readonly" if backs_present else "disabled",
-                width=4,
+                width=34,
             )
             combo.bind(
                 "<<ComboboxSelected>>",

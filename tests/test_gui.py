@@ -8,6 +8,7 @@ import tkinter as tk
 
 import pytest
 
+from gui.locals_tab import LocalsTabMixin
 from src.parser import parse
 from tests.conftest import make_rgb_image, make_xml
 
@@ -342,6 +343,19 @@ class TestFrontMultiselection:
         app._front_rows[0]["frame"].winfo_children()[2].event_generate("<ButtonPress-1>")
 
         assert app._front_selected_indices == {0}
+
+    def test_back_choice_number_parses_name_format(self):
+        assert LocalsTabMixin._back_choice_number("3 — back.jpg") == 3
+        assert LocalsTabMixin._back_choice_number("12 — b…") == 12
+
+    def test_back_choice_number_parses_bare_number(self):
+        assert LocalsTabMixin._back_choice_number("7") == 7
+
+    def test_back_choice_number_dash_is_none(self):
+        assert LocalsTabMixin._back_choice_number("—") is None
+
+    def test_back_choice_number_garbage_is_none(self):
+        assert LocalsTabMixin._back_choice_number("abc") is None
 
     def test_back_change_applies_to_selected_fronts(self, app, tmp_path):
         back = make_rgb_image(tmp_path / "back.jpg")
