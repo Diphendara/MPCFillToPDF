@@ -5,6 +5,7 @@ automatically when no display is available (e.g. headless CI).
 """
 
 import tkinter as tk
+import tkinter.ttk as ttk
 
 import pytest
 
@@ -344,6 +345,52 @@ class TestFrontMultiselection:
         app._front_rows[0]["frame"].winfo_children()[1].event_generate("<ButtonPress-1>")
 
         assert app._front_selected_indices == {0}
+
+    def test_front_rows_render_delete_button_first(self, app, tmp_path):
+        """The trash button is the first widget of each front row."""
+        front = make_rgb_image(tmp_path / "front.jpg")
+        app.state.local_fronts.append(front)
+        app.state.front_back_paths.append(None)
+        app.state.local_front_crop.append(False)
+        app._refresh_front_rows()
+
+        children = app._front_rows[0]["frame"].winfo_children()
+        assert isinstance(children[0], ttk.Button)
+        assert children[0].cget("text") == "🗑"
+
+    def test_front_delete_button_wires_to_remove_front(self, app, tmp_path):
+        front = make_rgb_image(tmp_path / "front.jpg")
+        app.state.local_fronts.append(front)
+        app.state.front_back_paths.append(None)
+        app.state.local_front_crop.append(False)
+        app._refresh_front_rows()
+
+        button = app._front_rows[0]["frame"].winfo_children()[0]
+        button.invoke()
+
+        assert app.state.local_fronts == []
+
+    def test_back_rows_render_delete_button_first(self, app, tmp_path):
+        """The trash button is the first widget of each back row."""
+        back = make_rgb_image(tmp_path / "back.jpg")
+        app.state.local_backs.append(back)
+        app.state.local_back_crop.append(False)
+        app._refresh_back_rows()
+
+        children = app._back_rows[0]["frame"].winfo_children()
+        assert isinstance(children[0], ttk.Button)
+        assert children[0].cget("text") == "🗑"
+
+    def test_back_delete_button_wires_to_remove_back(self, app, tmp_path):
+        back = make_rgb_image(tmp_path / "back.jpg")
+        app.state.local_backs.append(back)
+        app.state.local_back_crop.append(False)
+        app._refresh_back_rows()
+
+        button = app._back_rows[0]["frame"].winfo_children()[0]
+        button.invoke()
+
+        assert app.state.local_backs == []
 
     def test_back_choice_number_parses_name_format(self):
         assert LocalsTabMixin._back_choice_number("3 — back.jpg") == 3
