@@ -193,6 +193,12 @@ class LocalsTabMixin:
             row = ttk.Frame(self.backs_inner)
             row.pack(fill=tk.X, pady=1, padx=2)
 
+            ttk.Button(
+                row,
+                text="🗑",
+                width=2,
+                command=lambda idx=i: self._remove_back(idx),
+            ).pack(side=tk.LEFT, padx=(0, 4))
             ttk.Label(row, text=f"{i + 1:>3}.", width=4, anchor="e").pack(side=tk.LEFT)
             name_lbl = ttk.Label(
                 row,
@@ -210,13 +216,6 @@ class LocalsTabMixin:
                 variable=crop_var,
                 command=lambda idx=i, v=crop_var: self._on_back_crop_change(idx, v),
             ).pack(side=tk.LEFT, padx=(4, 6))
-
-            ttk.Button(
-                row,
-                text="✕",
-                width=2,
-                command=lambda idx=i: self._remove_back(idx),
-            ).pack(side=tk.RIGHT)
 
             self._back_rows.append({"frame": row, "crop_var": crop_var})
 
@@ -367,6 +366,12 @@ class LocalsTabMixin:
             )
             row.pack(fill=tk.X, pady=1, padx=2)
 
+            ttk.Button(
+                row,
+                text="🗑",
+                width=2,
+                command=lambda idx=i: self._remove_front(idx),
+            ).pack(side=tk.LEFT, padx=(0, 4))
             number_lbl = tk.Label(row, text=f"{i + 1:>3}.", width=4, anchor="e", bg=row_color)
             number_lbl.pack(side=tk.LEFT)
             front_name_lbl = tk.Label(
@@ -428,13 +433,6 @@ class LocalsTabMixin:
                 variable=crop_var,
                 command=lambda idx=i, v=crop_var: self._on_front_crop_change(idx, v),
             ).pack(side=tk.LEFT, padx=(4, 6))
-
-            ttk.Button(
-                row,
-                text="✕",
-                width=2,
-                command=lambda idx=i: self._remove_front(idx),
-            ).pack(side=tk.RIGHT)
 
             self._front_rows.append(
                 {

@@ -340,7 +340,8 @@ class TestFrontMultiselection:
         app._front_multiselect_var.set(True)
         app._refresh_front_rows()
 
-        app._front_rows[0]["frame"].winfo_children()[2].event_generate("<ButtonPress-1>")
+        # Delete button is child 0; the selectable number label is child 1.
+        app._front_rows[0]["frame"].winfo_children()[1].event_generate("<ButtonPress-1>")
 
         assert app._front_selected_indices == {0}
 
